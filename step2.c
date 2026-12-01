@@ -2,6 +2,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+// Commentaire test
+
 /*
  *
  * Définition des structures
