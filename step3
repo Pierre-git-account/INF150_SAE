@@ -34,7 +34,8 @@ typedef enum {
     ERR_ADDR_MODE,
     ERR_ADDRESS,
     ERR_OVERFLOW,
-    ERR_PORT
+    ERR_PORT,
+    ERR_INPUT
 } ErrorCode;
 
 // structure d'une instruction décodée
@@ -118,6 +119,7 @@ void print_error(ErrorCode err) {
         case ERR_ADDRESS:   printf("ERR_ADDRESS : adresse hors memoire\n"); break;
         case ERR_OVERFLOW:  printf("ERR_OVERFLOW : valeur non representable sur 16 bits\n"); break;
         case ERR_PORT:      printf("ERR_PORT : port inexistant\n"); break;
+        case ERR_INPUT:     printf("ERR_INPUT : lecture échouée\n"); break;
 
     }
 }
@@ -354,12 +356,21 @@ ErrorCode execute_instruction(Machine *m, const Instruction *inst) {
         case BRI: case BZT: case BZF: case BNT: case BNF:
             return execute_branch(m, inst);
 
-        // INP, OUT, STP : mis de côté pour l'étape 3 (ne font rien ici)
-        case INP: 
+        // INP, OUT, STP : fait à l'étape 3
+        case INP: {
+            int x;
+            if (inst->operand != 0) return ERR_PORT;
+            if(scanf("%d",&x) != 1) return ERR_INPUT;
+            err = check_overflow(x, &m->acc);
+            if (err != ERR_OK) return err;
+            set_flags_value(m, m->acc);
+            break;
+        }
+            
         
         case OUT: 
-            if (inst->operand != 0) return err;
-            printf("%d \n",m->acc);
+            if (inst->operand != 0) return ERR_PORT;
+            printf("%d\n",m->acc);
             break;
         case STP:
             break;
@@ -461,6 +472,11 @@ int main(void) {
     };
     run_test("Branchement non pris", p6, 5, 4, &m);
     printf("\n");
+
+    uint16_t p7[] = {
+        INSTR(INP, ADDR_IMM, 0), INSTR(ADA, ADDR_IMM, 1), 
+        INSTR(OUT, ADDR_IMM, 0)};
+    run_test("INP OUT", p7, 3, 3, &m);
 
     // erreurs
     uint16_t e1[] = {0x02D8};
