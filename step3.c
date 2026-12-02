@@ -54,7 +54,7 @@ typedef struct {
     bool n;                 // flag N (négatif)
     bool z;                 // flag Z (zéro)
     uint16_t pc;            // program counter (0 à 511)
-    bool stop;              // bool pour l'état stop, 1 stop, 0 pas stop
+    bool stop;              // true quand STP a été exécuté
 } Machine;
 
 // modes d'adressages autorisés pour chaque opcode
@@ -375,13 +375,26 @@ ErrorCode execute_instruction(Machine *m, const Instruction *inst) {
             break;
 
         case STP:
-        
+            m->acc = inst->operand;
+            m->stop = true;
             break;
 
         default:
             break;
     }
     return ERR_OK;
+}
+
+void run(Machine *m){
+    while(m->stop != true){
+        ErrorCode err = step(m);
+        if(err != ERR_OK){
+            print_error(err);
+            print_state(m);
+            return;
+        }
+    }
+    print_state(m);
 }
 
 // exécute une étape : lecture, décodage, incrément de PC, exécution
@@ -449,6 +462,11 @@ int main(void) {
     };
     run_test("Direct et indexe", p2, 8, 7, &m);
     printf("   mem[50]=%d (attendu 10), mem[55]=%d (attendu 1)\n\n", m.mem[50], m.mem[55]);
+
+    Machine m;
+    init_machine(&m);
+    for (int i = 0; i < 8; i++) m.mem[i] = p2[i];
+    run(&m);
 
     // adressage indirect : mem[4] = 6, mem[6] = 42 -> attendu ACC = 42
     uint16_t p3[] = {INSTR(LDA, ADDR_IND, 4), INSTR(STP, ADDR_IMM, 0), 0, 0, 6, 0, 42};
