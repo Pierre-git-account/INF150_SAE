@@ -54,6 +54,7 @@ typedef struct {
     bool n;                 // flag N (négatif)
     bool z;                 // flag Z (zéro)
     uint16_t pc;            // program counter (0 à 511)
+    bool stop;              // bool pour l'état stop, 1 stop, 0 pas stop
 } Machine;
 
 // modes d'adressages autorisés pour chaque opcode
@@ -102,6 +103,7 @@ void init_machine(Machine *m) {
     m->n = false;
     m->z = false;
     m->pc = 0;
+    m->stop = false;
 }
 
 // affiche l'état des registres
@@ -365,14 +367,15 @@ ErrorCode execute_instruction(Machine *m, const Instruction *inst) {
             if (err != ERR_OK) return err;
             set_flags_value(m, m->acc);
             break;
-        }
-            
+        }           
         
         case OUT: 
             if (inst->operand != 0) return ERR_PORT;
             printf("%d\n",m->acc);
             break;
+
         case STP:
+        
             break;
 
         default:
