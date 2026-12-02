@@ -1,0 +1,7 @@
+* branch.m2m
+* Test branches: skip negative path
+main LDA 5
+     CPA 3 compare ACC/3; N=0 Z=0
+     BNT ok branch, since N=0
+     LDA -1 should NOT execute
+ok   STP 0

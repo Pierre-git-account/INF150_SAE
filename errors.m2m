@@ -1,0 +1,11 @@
+* errors.m2m
+main LDA 5
+toolong LDA 1
+ab-c STA &3
+solo
+ LDA
+x1 LDA *4
+
+	STP	0	fin avec tabulations
+
+fin STP 0

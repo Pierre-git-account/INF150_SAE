@@ -1,0 +1,6 @@
+* addition.m2m
+* M2M test: compute 5 + 3 = 8
+* Expected final ACC = 8
+main LDA 5 ACC = 5
+     ADA 3 ACC = ACC + 3 = 8
+     STP 0 stop

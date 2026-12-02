@@ -1,0 +1,10 @@
+* memory.m2m
+* Test direct and indexed addressing
+main LDA 10 ACC = 10
+     STA &50 memory[50] = 10
+     LDX 5 RX = 5
+     LDA 1 ACC = 1
+     STA #50 memory[55] = 1 (50+5)
+     LDA &50 ACC = memory[50] = 10
+     ADX 5 RX = 5+5 = 10
+     STP 0
