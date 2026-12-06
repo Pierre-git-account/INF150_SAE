@@ -1,0 +1,8 @@
+* step5_syntaxerror.m2m
+val  VAR 5
+main LDA 5
+     XYZ 5
+     STA 5
+     LDA &
+     CON 7
+     STP 0

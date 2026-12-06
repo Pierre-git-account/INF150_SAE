@@ -1,0 +1,6 @@
+* output.m2m
+* Lit un nombre, ajoute 3 et l'affiche
+main INP 30
+     ADA 3
+     OUT 0
+     STP 0

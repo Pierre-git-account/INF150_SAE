@@ -1,0 +1,11 @@
+* step5_valid.m2m
+* Instructions, modes d'adressage, directives et labels
+main LDA &val
+     ADA *ptr
+     STA #tab
+     BRI end
+tab  DAT 10
+val  VAR -3
+ptr  VAR 5
+MAXI CON 100
+end  STP 0

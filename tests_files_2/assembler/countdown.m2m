@@ -1,0 +1,7 @@
+* countdown.m2m
+* Affiche 3, 2, 1
+main LDA 3
+loop OUT 0
+     SBA 1
+     BZF loop
+     STP 0

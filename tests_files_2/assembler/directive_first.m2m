@@ -1,0 +1,3 @@
+val VAR 5
+     LDA &val
+     STP 0

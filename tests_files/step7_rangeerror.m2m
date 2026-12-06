@@ -1,0 +1,5 @@
+* step7_rangeerror.m2m
+main LDA 300
+     LDA &600
+     BRI nowh
+     STP 0

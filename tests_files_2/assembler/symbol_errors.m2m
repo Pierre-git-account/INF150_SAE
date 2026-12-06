@@ -1,0 +1,8 @@
+* symbol_errors.m2m
+main LDA 5
+main STA &10
+     DAT 0
+big  DAT 600
+cst  CON 5
+cst  CON 6
+     STP 0

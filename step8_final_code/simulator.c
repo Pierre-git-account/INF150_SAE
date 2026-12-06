@@ -1,44 +1,15 @@
-#include <stdio.h>
-#include <stdint.h>
-#include <stdbool.h>
-
-#define MEM_SIZE 512   // taille de la mémoire
-
 /*
- * Définition des structures
+ * Simulateur M2M : charge un fichier binaire en mémoire et l'exécute.
+ * Usage : ./simulator programme.bin [debug]
  */
 
-// opcode
-typedef enum {
-    LDA, STA, ADA, SBA, LDX,
-    STX, ADX, SBX, CPA, CPX, BRI,
-    BZT, BZF, BNT, BNF, INP, OUT, STP,
-    NB_OPCODES
-} Opcode;
+#include <stdio.h>
+#include <string.h>
+#include "m2m.h"
 
-// mode d'adressage
-typedef enum {
-    ADDR_IMM = 0, // Immédiat (00)
-    ADDR_DIR = 1, // Direct   (01)
-    ADDR_IND = 2, // Indirect (10)
-    ADDR_IDX = 3  // Indexé   (11)
-} AddrMode;
-
-// code d'erreur
-typedef enum {
-    ERR_OK = 0,
-    ERR_OPCODE,
-    ERR_ADDR_MODE,
-    ERR_ADDRESS,
-    ERR_OVERFLOW
-} ErrorCode;
-
-// instruction décodée
-typedef struct {
-    Opcode opcode;
-    AddrMode mode;
-    int16_t operand;
-} Instruction;
+/*
+ * Définition de la machine
+ */
 
 // machine (mémoire et registres)
 typedef struct {
@@ -49,29 +20,8 @@ typedef struct {
     bool n;
     bool z;
     uint16_t pc;
+    bool halted;   // vrai quand le programme est terminé (STP)
 } Machine;
-
-// modes d'adressage autorisés pour chaque opcode
-const bool ALLOWED_MODES[NB_OPCODES][4] = {
-    [LDA] = {true,  true,  true,  true},
-    [STA] = {false, true,  true,  true},
-    [ADA] = {true,  true,  true,  true},
-    [SBA] = {true,  true,  true,  true},
-    [LDX] = {true,  true,  true,  true},
-    [STX] = {false, true,  true,  true},
-    [ADX] = {true,  true,  true,  true},
-    [SBX] = {true,  true,  true,  true},
-    [CPA] = {true,  true,  true,  true},
-    [CPX] = {true,  true,  true,  true},
-    [BRI] = {true,  true,  true,  true},
-    [BZT] = {true,  true,  true,  true},
-    [BZF] = {true,  true,  true,  true},
-    [BNT] = {true,  true,  true,  true},
-    [BNF] = {true,  true,  true,  true},
-    [INP] = {true,  false, false, false},
-    [OUT] = {true,  false, false, false},
-    [STP] = {true,  false, false, false}
-};
 
 /*
  * Initialisation de la machine
@@ -88,12 +38,37 @@ void init_machine(Machine *m) {
     m->n = false;
     m->z = false;
     m->pc = 0;
+    m->halted = false;
 }
 
 // affiche les registres
 void print_state(Machine *m) {
     printf("PC=%d IR=0x%X ACC=%d XR=%d N=%d Z=%d\n",
            m->pc, m->ir, m->acc, m->xr, m->n, m->z);
+}
+
+// affiche une instruction sous forme d'assembleur (ex : STA &5)
+void print_instruction(Instruction *inst) {
+    printf("%s ", MNEMONICS[inst->opcode]);
+    if (inst->mode == ADDR_DIR) {
+        printf("&");
+    }
+    if (inst->mode == ADDR_IND) {
+        printf("*");
+    }
+    if (inst->mode == ADDR_IDX) {
+        printf("#");
+    }
+    printf("%d\n", inst->operand);
+}
+
+// affiche les mots de la mémoire qui ne sont pas nuls
+void print_memory(Machine *m) {
+    for (int i = 0; i < MEM_SIZE; i++) {
+        if (m->mem[i] != 0) {
+            printf("mem[%d] = %d\n", i, m->mem[i]);
+        }
+    }
 }
 
 void print_error(ErrorCode err) {
@@ -105,35 +80,9 @@ void print_error(ErrorCode err) {
         printf("Erreur : adresse en dehors de la memoire\n");
     } else if (err == ERR_OVERFLOW) {
         printf("Erreur : valeur trop grande pour 16 bits\n");
+    } else if (err == ERR_INPUT) {
+        printf("Erreur : saisie invalide\n");
     }
-}
-
-/*
- * Accès aux données
- */
-
-ErrorCode decode_instruction(uint16_t raw, Instruction *inst) {
-    uint16_t op   = raw & 0x1F;          // Bits 0 à 4
-    uint16_t mode = (raw >> 5) & 0x03;   // Bits 5 à 6
-    uint16_t val  = (raw >> 7) & 0x1FF;  // Bits 7 à 15
-
-    if (op >= NB_OPCODES) {
-        return ERR_OPCODE;
-    }
-    if (!ALLOWED_MODES[op][mode]) {
-        return ERR_ADDR_MODE;
-    }
-
-    inst->opcode = op;
-    inst->mode   = mode;
-
-    // signe sur 9 bits (uniquement en immédiat)
-    if (mode == ADDR_IMM && (val & 0x100)) {
-        inst->operand = val - 512;
-    } else {
-        inst->operand = val;
-    }
-    return ERR_OK;
 }
 
 /*
@@ -226,6 +175,7 @@ ErrorCode execute_instruction(Machine *m, Instruction *inst) {
     int16_t val;
     uint16_t addr;
     int result;
+    int number;
 
     switch (inst->opcode) {
 
@@ -340,10 +290,26 @@ ErrorCode execute_instruction(Machine *m, Instruction *inst) {
         if (m->n == false) return jump(m, inst);
         break;
 
-    // INP, OUT, STP : étape 3, ne font rien pour l'instant
+    // seul le port 0 (clavier) est géré
     case INP:
+        printf("Saisir un nombre : ");
+        if (scanf("%d", &number) != 1) return ERR_INPUT;
+        if (number > 32767 || number < -32768) return ERR_OVERFLOW;
+        m->acc = number;
+        update_flags(m, m->acc);
+        break;
+
+    // seul le port 0 (écran) est géré
     case OUT:
+        printf("Sortie : %d\n", m->acc);
+        break;
+
+    // l'opérande est le code de fin, chargé dans ACC
     case STP:
+        err = read_operand(m, inst, &val);
+        if (err != ERR_OK) return err;
+        m->acc = val;
+        m->halted = true;
         break;
 
     default:
@@ -353,7 +319,7 @@ ErrorCode execute_instruction(Machine *m, Instruction *inst) {
 }
 
 // exécute une étape : lire, décoder, avancer PC, exécuter
-ErrorCode step(Machine *m) {
+ErrorCode step(Machine *m, bool debug) {
     Instruction inst;
     ErrorCode err;
 
@@ -366,79 +332,96 @@ ErrorCode step(Machine *m) {
     if (err != ERR_OK) {
         return err;
     }
+
+    if (debug == true) {
+        printf("Adresse %d : ", m->pc);
+        print_instruction(&inst);
+    }
+
     m->pc = m->pc + 1;                        // 3. PC avance
     return execute_instruction(m, &inst);     // 4. exécution
 }
 
 /*
- * Tests
+ * Chargement et exécution du programme
  */
 
-// charge un programme en mémoire puis exécute nb_steps étapes
-void run(Machine *m, uint16_t prog[], int len, int nb_steps) {
-    ErrorCode err;
+// charge un fichier binaire dans la mémoire
+bool load_program(Machine *m, char *filename) {
+    FILE *f = fopen(filename, "rb");
+    int nb_words;
 
-    init_machine(m);
-    for (int i = 0; i < len; i++) {
-        m->mem[i] = prog[i];
+    if (f == NULL) {
+        printf("Erreur : impossible d'ouvrir %s\n", filename);
+        return false;
     }
-    for (int i = 0; i < nb_steps; i++) {
-        err = step(m);
-        if (err != ERR_OK) {
-            print_error(err);
-            break;
-        }
+
+    // lecture directe des mots de 16 bits (octets dans l'ordre de l'ordinateur)
+    nb_words = fread(m->mem, sizeof(uint16_t), MEM_SIZE, f);
+
+    // s'il reste des données, le fichier est trop grand
+    if (nb_words == MEM_SIZE && fgetc(f) != EOF) {
+        printf("Erreur : programme de plus de %d mots\n", MEM_SIZE);
+        fclose(f);
+        return false;
     }
-    print_state(m);
+    fclose(f);
+
+    if (nb_words == 0) {
+        printf("Erreur : fichier vide\n");
+        return false;
+    }
+    return true;
 }
 
-int main(void) {
+// exécute les instructions jusqu'à STP ou jusqu'à une erreur
+ErrorCode run_program(Machine *m, bool debug) {
+    ErrorCode err;
+
+    while (m->halted == false) {
+        err = step(m, debug);
+        if (err != ERR_OK) {
+            return err;
+        }
+        if (debug == true) {
+            print_state(m);
+        }
+    }
+    return ERR_OK;
+}
+
+int main(int argc, char *argv[]) {
     Machine m;
+    ErrorCode err;
+    bool debug = false;
 
-    printf("Test 1 : 5 + 3 (attendu : mem[5] = 8)\n");
-    uint16_t p1[] = {0x0280, 0x0182, 0x02A1, 0x0011};
-    run(&m, p1, 4, 3);
-    printf("mem[5] = %d\n\n", m.mem[5]);
+    if (argc < 2) {
+        printf("Usage : %s fichier.bin [debug]\n", argv[0]);
+        return 1;
+    }
+    if (argc >= 3 && strcmp(argv[2], "debug") == 0) {
+        debug = true;
+    }
 
-    printf("Test 2 : direct et indexe (attendu : mem[50]=10, mem[55]=1)\n");
-    uint16_t p2[] = {0x0500, 0x1921, 0x0284, 0x0080,   // LDA 10, STA &50, LDX 5, LDA 1
-                     0x1961, 0x1920, 0x0286, 0x0011};  // STA #50, LDA &50, ADX 5, STP 0
-    run(&m, p2, 8, 7);
-    printf("mem[50] = %d, mem[55] = %d\n\n", m.mem[50], m.mem[55]);
+    init_machine(&m);
+    if (load_program(&m, argv[1]) == false) {
+        return 1;
+    }
 
-    printf("Test 3 : indirect (attendu : ACC = 42)\n");
-    uint16_t p3[] = {0x0240, 0x0011, 0, 0, 6, 0, 42};  // LDA *4 ; mem[4]=6 ; mem[6]=42
-    run(&m, p3, 7, 1);
-    printf("\n");
+    err = run_program(&m, debug);
+    if (err == ERR_OK) {
+        printf("Programme termine (code de fin : %d)\n", m.acc);
+    } else {
+        print_error(err);
+        print_state(&m);
+    }
 
-    printf("Test 4 : branchement pris (attendu : ACC = 5)\n");
-    uint16_t p4[] = {0x0280, 0x0188, 0x020E, 0xFF80, 0x0011};  // LDA 5, CPA 3, BNF 4, LDA -1, STP 0
-    run(&m, p4, 5, 3);
-    printf("\n");
+    if (debug == true) {
+        print_memory(&m);
+    }
 
-    printf("Test 5 : branchement non pris (attendu : ACC = -1)\n");
-    uint16_t p5[] = {0x0280, 0x0188, 0x020D, 0xFF80, 0x0011};  // LDA 5, CPA 3, BNT 4, LDA -1, STP 0
-    run(&m, p5, 5, 4);
-    printf("\n");
-
-    printf("Test 6 : code operation inexistant\n");
-    uint16_t e1[] = {0x02D8};
-    run(&m, e1, 1, 1);
-    printf("\n");
-
-    printf("Test 7 : mode d'adressage interdit\n");
-    uint16_t e2[] = {0x0485};
-    run(&m, e2, 1, 1);
-    printf("\n");
-
-    printf("Test 8 : adresse en dehors de la memoire\n");
-    uint16_t e3[] = {0x6404, 0xC860};                  // LDX 200, LDA #400 (400+200 = 600)
-    run(&m, e3, 2, 2);
-    printf("\n");
-
-    printf("Test 9 : depassement (32767 + 1)\n");
-    uint16_t e4[] = {0x01A0, 0x0082, 0x0011, 32767};   // LDA &3, ADA 1, STP 0, 32767
-    run(&m, e4, 4, 2);
-
+    if (err != ERR_OK) {
+        return 1;
+    }
     return 0;
 }

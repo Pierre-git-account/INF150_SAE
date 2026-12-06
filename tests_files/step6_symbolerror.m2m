@@ -1,0 +1,6 @@
+* step6_symbolerror.m2m
+main LDA 5
+main STA &10
+     DAT 0
+big  DAT 600
+     STP 0

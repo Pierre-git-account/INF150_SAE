@@ -1,0 +1,10 @@
+* assemble_errors.m2m
+* Erreurs de la seconde passe
+main LDA 300
+     LDA -300
+     LDA &600
+     BRI nowh
+     LDA *nowh
+     BRI 600
+nbr  VAR 40000
+ok   STP 0

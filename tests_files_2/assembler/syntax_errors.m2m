@@ -1,0 +1,14 @@
+* syntax_errors.m2m
+main LDA 5
+     XYZ 5
+     lda 5
+     STA 5
+     INP &3
+     LDA &
+     LDA &-5
+     LDA toolong
+     LDA 5-3
+     CON 7
+     DAT &5
+     VAR abc
+ok   STP 0

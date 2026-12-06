@@ -1,0 +1,9 @@
+* sum.m2m
+* Lit deux nombres et affiche leur somme
+main INP 0
+     STA &fst
+     INP 0
+     ADA &fst
+     OUT 0
+     STP 0
+fst DAT 1
