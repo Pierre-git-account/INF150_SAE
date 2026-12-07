@@ -2,6 +2,17 @@
 
 SAÉ FIP INF 150 - IMT Atlantique - Anaïs AUDOIN, Pierre MORVAN
 
+//
+qu'est ce que c'est le projet
+nom des auteurs/trcies
+instruction sur comment installer/compiler/intégrere si c'est bibliotheque
+comment exécuter
+mettre si ya des choses originales
+si ya des bugs identifiés
+ou on s'est arreté
+compte rendu, pk quels choix
+//
+
 ## But du projet
 
 Le M2M (Microprocessor 2 Modules) est un microprocesseur pédagogique : mémoire de 512 mots de 16 bits, 4 registres, 18 instructions et 4 modes d'adressage. Le projet réalise, en C, deux programmes :
