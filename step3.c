@@ -444,7 +444,7 @@ bool load_program(Machine *m, char *filename) {
         return false;
     }
 
-    // lecture directe des mots de 16 bits (octets dans l'ordre de l'ordinateur)
+    // lecture directe des mots de 16 bits
     nb_words = fread(m->mem, sizeof(uint16_t), MEM_SIZE, f);
 
     // s'il reste des données, le fichier est trop grand
