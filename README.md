@@ -242,7 +242,3 @@ Le simulateur (`step3.c`) et l'assembleur (`step7.c`) contenaient du code copié
 Le `Makefile` compile tout le projet. Les steps 1 à 7 tiennent chacune dans un seul fichier (`stepN.c` donne `stepN`), `simulator` et `assembler` sont compilés avec `m2m.c`.
 
 Tests : les mêmes fichiers que les étapes précédentes. Par exemple, `./assembler tests_files/step7_hello.m2m hello.bin` produit un binaire identique à `step7_hello.bin`, que `./simulator hello.bin` exécute. Les fichiers avec erreurs sont refusés par l'assembleur, sans binaire produit.
-
-### Déviation par rapport au sujet
-
-
