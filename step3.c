@@ -51,7 +51,7 @@ typedef struct {
     bool n;
     bool z;
     uint16_t pc;
-    bool halted;   // vrai quand le programme est terminé (STP)
+    bool stopped;   // vrai quand le programme est terminé (STP)
 } Machine;
 
 // modes d'adressage autorisés pour chaque opcode
@@ -98,7 +98,7 @@ void init_machine(Machine *m) {
     m->n = false;
     m->z = false;
     m->pc = 0;
-    m->halted = false;
+    m->stopped = false;
 }
 
 // affiche les registres
@@ -397,7 +397,7 @@ ErrorCode execute_instruction(Machine *m, Instruction *inst) {
         err = read_operand(m, inst, &val);
         if (err != ERR_OK) return err;
         m->acc = val;
-        m->halted = true;
+        m->stopped = true;
         break;
 
     default:
@@ -466,7 +466,7 @@ bool load_program(Machine *m, char *filename) {
 ErrorCode run_program(Machine *m, bool debug) {
     ErrorCode err;
 
-    while (m->halted == false) {
+    while (m->stopped == false) {
         err = step(m, debug);
         if (err != ERR_OK) {
             return err;

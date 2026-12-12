@@ -2,17 +2,6 @@
 
 SAÉ FIP1A INF 150 - IMT Atlantique - Anaïs AUDOIN, Pierre MORVAN
 
-//
-qu'est ce que c'est le projet
-nom des auteurs/trcies
-instruction sur comment installer/compiler/intégrere si c'est bibliotheque
-comment exécuter
-mettre si ya des choses originales
-si ya des bugs identifiés
-ou on s'est arreté
-compte rendu, pk quels choix
-//
-
 ## But du projet
 
 Dans le cadre d'une situation d'appentissage et d'évaluation (SAE), à été réalisé un processeur suivant l'architecture M2M, soit : mémoire de 512 mots de 16 bits, 4 registres, 18 instructions et 4 modes d'adressage. Le projet réalise, en C, deux programmes :
@@ -21,6 +10,21 @@ Dans le cadre d'une situation d'appentissage et d'évaluation (SAE), à été r�
 - un assembleur : il lit un programme écrit en assembleur M2M (fichier `.m2m`) et produit le fichier binaire.
 
 Le projet a été construit étape par étape, en suivant les steps proposées dans le sujet. Chaque étape est conservée dans son propre fichier `stepN.c`, la version finale est dans `step8_final_code/`.
+
+## Organisation du travail
+
+Le projet a été réalisé en binôme avec un dépôt GitHub unique et une seule branche (`main`), en suivant un fonctionnement simple :
+
+- le travail est découpé selon les steps du sujet : on avance étape par étape, et sur une même étape on évite d'avoir deux personnes sur le même fichier en même temps.
+- pas de branches par fonctionnalité : l'historique des étapes est gardé en copiant le fichier de l'étape précédente dans `stepN.c` avant de le modifier.
+- avant de commencer à travailler : `git pull`, pour récupérer le travail de l'autre.
+- après un morceau de travail qui compile : `git add`, `git commit -m "stepN : ce qui a été fait"` puis `git push`.
+- avant de pousser, on lance `make` et au moins une commande de test (voir plus haut) pour ne pas casser la branche commune ;
+- si `git pull` signale un conflit, il est résolu à la main dans le fichier.
+- Le code est régulièrement relut par chaque membre du binôme.
+- A partir de la création du fichier make, les exécutables compilés ne sont pas ajoutés au dépôt (`make clean`).
+
+Pour un travail en binôme, notre priorité était sur la simplicité.
 
 ## Avancement
 
@@ -105,7 +109,7 @@ cmp hello.bin tests_files/step7_hello.bin
 
 ## Développement de chaque étape
 
-### Step 1 - Décodage
+### Step 1 - Simulateur - Décodage
 
 Une instruction M2M est un mot de 16 bits : code opération (bits 0 à 4), mode d'adressage (bits 5 et 6), opérande (bits 7 à 15). Le mot brut est lu dans un `uint16_t`. Une fois décodée, l'instruction est rangée dans une structure :
 
@@ -123,7 +127,7 @@ Les catalogues de codes sont des types énumérés : `Opcode` (18 instructions),
 
 Tests : les cinq mots du sujet sont dans le `main` (`0x0280`, `0xFD80`, `0x04A2`, `0x0485`, `0x02D8`). Les résultats sont ceux attendus.
 
-### Step 2 - Exécution d'une instruction
+### Step 2 - Simulateur - Exécution d'une instruction
 
 La mémoire et les registres sont regroupés dans une structure `Machine`, passée par pointeur aux fonctions :
 
@@ -150,16 +154,16 @@ Deux choix à noter. En mode immédiat, l'opérande d'un branchement est une adr
 
 Tests : neuf programmes écrits en dur dans le `main` (5 + 3, adressages direct, indexé et indirect, branchement pris et non pris, et les erreurs `ERR_OPCODE`, `ERR_ADDR_MODE`, `ERR_ADDRESS`, `ERR_OVERFLOW`).
 
-### Step 3 - Exécution d'un programme
+### Step 3 - Simulateur - Exécution d'un programme
 
 Évolutions par rapport à l'étape 2 :
 
 - `INP` demande un nombre au clavier et le met dans ACC, une saisie invalide donne `ERR_INPUT`, une valeur de plus de 16 bits donne `ERR_OVERFLOW`
 - `OUT` affiche ACC sous forme de nombre
 - seul le port 0 (clavier et écran) est géré, le numéro de port est ignoré
-- `STP` charge son opérande (code de fin) dans ACC et met le champ `halted` de `Machine` à `true`.
+- `STP` charge son opérande (code de fin) dans ACC et met le champ `stopped` de `Machine` à `true`.
 
-Pour signaler la fin du programme, on a ajouté le champ `halted` plutôt que de changer l'API de `step`. `run_program` répète `step` tant que `halted` est faux et s'arrête à la première erreur. Un programme sans `STP` s'arrête sur `ERR_ADDRESS` en arrivant à l'adresse 512.
+Pour signaler la fin du programme, on a ajouté le champ `stopped` plutôt que de changer l'API de `step`. `run_program` répète `step` tant que `stopped` est faux et s'arrête à la première erreur. Un programme sans `STP` s'arrête sur `ERR_ADDRESS` en arrivant à l'adresse 512.
 
 `load_program` lit le fichier binaire avec `fread`, directement dans la mémoire, par mots de 16 bits. Elle refuse un fichier introuvable, vide ou de plus de 512 mots.
 
@@ -171,7 +175,7 @@ Tests :
 - `step3_input.bin` : INP 0, OUT 0, STP 0. Affiche le nombre saisi (`echo 42 | ./step3 tests_files/step3_input.bin`).
 - `step3_error.bin` : LDA 5 puis un code opération inexistant. Affiche `ERR_OPCODE` et les registres.
 
-### Step 4 - Assembleur : analyse lexicale
+### Step 4 - Assembleur - analyse lexicale
 
 Le programme lit un fichier `.m2m` ligne par ligne (`fgets`, 255 caractères maximum par ligne) et repère les mots de chaque ligne dans une structure `AsmLine` : `label`, `opcode` (mnémonique ou directive) et `operand`. Un mot absent reste vide.
 
@@ -186,7 +190,7 @@ Tests :
 - `step4_valid.m2m` : l'exemple du sujet (adressages direct et indexé), analysé sans erreur.
 - `step4_lexicalerror.m2m` : label trop long, label seul, instruction sans opérande. Les 3 erreurs sont détectées avec le bon numéro de ligne, la ligne avec tabulations est acceptée.
 
-### Step 5 - Assembleur : analyse syntaxique
+### Step 5 - Assembleur - analyse syntaxique
 
 Le programme vérifie que les mots trouvés sont les bons, dans le bon ordre. Les types `Opcode` et `AddrMode` et le tableau `ALLOWED_MODES` sont recopiés du simulateur (ils seront mis en commun à l'étape 8). On ajoute les directives (`DAT`, `VAR`, `CON`) et la structure `Statement`, résultat de l'analyse d'une ligne (instruction ou directive, mode, opérande sous forme de nombre ou de label).
 
@@ -205,7 +209,7 @@ Tests :
 - `step5_valid.m2m` : instructions dans les modes direct, indirect, indexé et immédiat, les trois directives, des labels en opérande. Analysé sans erreur, ce programme peut aussi être assemblé puis exécuté.
 - `step5_syntaxerror.m2m` : programme qui commence par une directive, mot inconnu, mode interdit (`STA 5`), opérande vide (`LDA &`), `CON` sans label. Les 5 erreurs sont détectées.
 
-### Step 6 - Assembleur : AST et table des symboles
+### Step 6 - Assembleur - AST et table des symboles
 
 Les labels peuvent être définis après leur utilisation : on ne peut pas traduire directement. Cette étape mémorise le programme analysé (première passe).
 
@@ -224,7 +228,7 @@ Tests :
 - `step5_valid.m2m` (avec `./step6`) : `tab` (`DAT 10`) vaut 4 et occupe les adresses 4 à 13, `val` vaut 14, `ptr` vaut 15, `MAXI` vaut 100, `end` vaut 16.
 - `step6_symbolerror.m2m` : label en double, `DAT 0`, `DAT 600` hors mémoire. Les 3 erreurs sont détectées.
 
-### Step 7 - Assembleur : génération du binaire
+### Step 7 - Assembleur - génération du binaire
 
 La seconde passe parcourt l'AST et remplit un tableau `memory` de 512 mots.
 

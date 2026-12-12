@@ -1,8 +1,0 @@
-* branch2.m2m
-* BNF saute car N=0 : LDA -1 n'est pas executee, on affiche 5
-main LDA 5
-     CPA 3
-     BNF ok
-     LDA -1
-ok   OUT 0
-     STP 0
